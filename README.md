@@ -184,7 +184,8 @@ Los tests corren sobre H2 en modo PostgreSQL (`application-test.yml`), así que 
 
 [.github/workflows/ci.yml](.github/workflows/ci.yml) ejecuta `./mvnw verify` (tests, reglas de módulos y de arquitectura, el
 reporte de auditoría versionado y la barrera de cobertura) en cada pull request y en cada push a `main`, con Java 21, caché de
-Maven, permisos mínimos y los reportes como artefacto. Dependabot propone cada semana actualizaciones de Maven y de GitHub Actions.
+Maven, permisos mínimos y los reportes como artefacto. Un segundo job, `postman`, levanta la app sobre PostgreSQL y ejecuta la colección
+Postman completa con Newman (ver [postman/README.md](postman/README.md)). Dependabot propone cada semana actualizaciones de Maven y de GitHub Actions.
 El despliegue y el rollback forman parte del trabajo de AWS.
 
 ### Tests

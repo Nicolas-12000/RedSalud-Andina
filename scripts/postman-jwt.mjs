@@ -18,21 +18,34 @@ const key = createPrivateKey(readFileSync(keyPath));
 const jwk = { ...createPublicKey(key).export({ format: 'jwk' }), kid: 'postman-local', alg: 'RS256', use: 'sig' };
 const issuer = 'http://127.0.0.1:9090';
 const now = Math.floor(Date.now() / 1000);
+// Identidades del escenario principal y "otras" identidades para la matriz de autorización (carpeta 10).
 const roles = [
-  ['patientToken', 'patient', '11111111-1111-4111-8111-111111111111'],
-  ['ruralDoctorToken', 'rural-doctor', '22222222-2222-4222-8222-222222222222'],
-  ['specialistToken', 'specialist', '33333333-3333-4333-8333-333333333333'],
-  ['auditorToken', 'auditor', '44444444-4444-4444-8444-444444444444'],
-  ['networkManagerToken', 'network-manager', '55555555-5555-4555-8555-555555555555'],
+  ['patientToken', ['patient'], '11111111-1111-4111-8111-111111111111'],
+  ['ruralDoctorToken', ['rural-doctor'], '22222222-2222-4222-8222-222222222222'],
+  ['specialistToken', ['specialist'], '33333333-3333-4333-8333-333333333333'],
+  ['auditorToken', ['auditor'], '44444444-4444-4444-8444-444444444444'],
+  ['networkManagerToken', ['network-manager'], '55555555-5555-4555-8555-555555555555'],
+  ['otherPatientToken', ['patient'], '66666666-6666-4666-8666-666666666666'],
+  ['otherRuralDoctorToken', ['rural-doctor'], '77777777-7777-4777-8777-777777777777'],
+  ['otherSpecialistToken', ['specialist'], '88888888-8888-4888-8888-888888888888', 'dermatology'],
+  ['noRoleToken', [], '99999999-9999-4999-8999-999999999999'],
 ];
 const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+const signWith = (signingKey, kid, payload) => {
+  const input = `${encode({ alg: 'RS256', typ: 'JWT', kid })}.${encode(payload)}`;
+  return `${input}.${sign('RSA-SHA256', Buffer.from(input), signingKey).toString('base64url')}`;
+};
+const claims = (sub, groups, specialty = 'cardiology') => ({ iss: issuer, sub, iat: now, nbf: now - 5, exp: now + 86400,
+  'cognito:groups': groups, 'custom:center': 'center-postman', 'custom:specialty': specialty });
 const tokens = {};
-for (const [variable, group, sub] of roles) {
-  const payload = { iss: issuer, sub, iat: now, nbf: now - 5, exp: now + 86400,
-    'cognito:groups': [group], 'custom:center': 'center-postman', 'custom:specialty': 'cardiology' };
-  const input = `${encode({ alg: 'RS256', typ: 'JWT', kid: jwk.kid })}.${encode(payload)}`;
-  tokens[variable] = `${input}.${sign('RSA-SHA256', Buffer.from(input), key).toString('base64url')}`;
+for (const [variable, groups, sub, specialty] of roles) {
+  tokens[variable] = signWith(key, jwk.kid, claims(sub, groups, specialty));
 }
+// Tokens que la API debe rechazar con 401: vencido, de otro emisor y firmado con una clave que el JWKS no publica.
+tokens.expiredToken = signWith(key, jwk.kid, { ...claims(roles[1][2], ['rural-doctor']), iat: now - 7200, nbf: now - 7200, exp: now - 3600 });
+tokens.foreignIssuerToken = signWith(key, jwk.kid, { ...claims(roles[1][2], ['rural-doctor']), iss: 'https://issuer.invalid' });
+const foreignKey = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
+tokens.foreignKeyToken = signWith(foreignKey, jwk.kid, claims(roles[1][2], ['rural-doctor']));
 const environment = JSON.parse(readFileSync(resolve(root, 'postman/RedSalud-Andina.postman_environment.json')));
 environment.name = 'RedSalud Andina - JWT local (24 horas)';
 environment.values = environment.values.filter(v => !(v.key in tokens) && v.key !== 'patientId');
