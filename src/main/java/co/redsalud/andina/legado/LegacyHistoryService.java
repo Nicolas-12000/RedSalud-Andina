@@ -88,12 +88,17 @@ public class LegacyHistoryService {
 		try {
 			return queryLegacy(patientId, now);
 		} catch (LegacyUnavailableException e) {
-			if (cached.isPresent()) {
-				log.warn("Legacy unavailable for patient {}; serving an expired copy", patientId);
-				return cached.get().servedFrom(PatientHistory.Source.STALE_VIEW);
-			}
+			return staleOrRethrow(patientId, cached, e);
+		}
+	}
+
+	/** While the legacy system is down an expired copy is better than nothing; without one the failure surfaces. */
+	private static PatientHistory staleOrRethrow(UUID patientId, Optional<PatientHistory> cached, LegacyUnavailableException e) {
+		if (cached.isEmpty()) {
 			throw e;
 		}
+		log.warn("Legacy unavailable for patient {}; serving an expired copy", patientId);
+		return cached.get().servedFrom(PatientHistory.Source.STALE_VIEW);
 	}
 
 	// shortcut: concurrent misses for one patient each query the legacy system; add per-patient single-flight if that load matters.
@@ -114,11 +119,7 @@ public class LegacyHistoryService {
 		String legacyCode = patientId.toString();
 		CompletableFuture<LegacyHistory> call = CompletableFuture.supplyAsync(() -> client.fetchHistory(legacyCode), directQueries);
 		try {
-			LegacyHistory legacy = call.get(properties.directTimeout().toMillis(), TimeUnit.MILLISECONDS);
-			if (legacy == null) {
-				throw new PatientNotInLegacyException(patientId);
-			}
-			return legacy;
+			return requireFound(patientId, call.get(properties.directTimeout().toMillis(), TimeUnit.MILLISECONDS));
 		} catch (TimeoutException e) {
 			call.cancel(true);
 			throw new LegacyUnavailableException("Legacy system did not answer within " + properties.directTimeout(), e);
@@ -128,5 +129,12 @@ public class LegacyHistoryService {
 			Thread.currentThread().interrupt();
 			throw new LegacyUnavailableException("Interrupted while waiting for the legacy system", e);
 		}
+	}
+
+	private static LegacyHistory requireFound(UUID patientId, LegacyHistory legacy) {
+		if (legacy == null) {
+			throw new PatientNotInLegacyException(patientId);
+		}
+		return legacy;
 	}
 }

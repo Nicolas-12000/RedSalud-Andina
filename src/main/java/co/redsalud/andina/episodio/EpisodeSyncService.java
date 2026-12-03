@@ -56,16 +56,21 @@ public class EpisodeSyncService {
 		Set<UUID> blockedAggregates = new HashSet<>();
 		List<SyncResult> results = new ArrayList<>();
 		for (SyncEvent event : ordered) {
-			SyncResult result = blockedAggregates.contains(event.aggregateId())
-					? SyncResult.rejected(event.eventId(), "A previous event of this aggregate was rejected; order is kept")
-					: apply(user, event);
-			if (result.status() == SyncResult.Status.REJECTED) {
-				blockedAggregates.add(event.aggregateId());
-			}
-			results.add(result);
-			meters.counter("redsalud.sync.events", "status", result.status().name()).increment();
+			results.add(process(user, event, blockedAggregates));
 		}
 		return results;
+	}
+
+	/** Applies one event unless an earlier event of its aggregate was rejected; a rejection blocks the rest of the aggregate. */
+	private SyncResult process(CurrentUser user, SyncEvent event, Set<UUID> blockedAggregates) {
+		SyncResult result = blockedAggregates.contains(event.aggregateId())
+				? SyncResult.rejected(event.eventId(), "A previous event of this aggregate was rejected; order is kept")
+				: apply(user, event);
+		if (result.status() == SyncResult.Status.REJECTED) {
+			blockedAggregates.add(event.aggregateId());
+		}
+		meters.counter("redsalud.sync.events", "status", result.status().name()).increment();
+		return result;
 	}
 
 	private SyncResult apply(CurrentUser user, SyncEvent event) {
@@ -88,16 +93,20 @@ public class EpisodeSyncService {
 		}
 		Optional<Episode> existing = episodeRepository.findById(event.aggregateId());
 		if (existing.isPresent()) {
-			if (!existing.get().getPatientId().equals(event.patientId())) {
-				return SyncResult.rejected(event.eventId(), "Episode id already used for another patient");
-			}
-			return remember(event, "Episode already existed", false);
+			return replayOpen(event, existing.get());
 		}
 		episodeRepository.save(new Episode(event.aggregateId(), event.patientId(), user.centerId(), user.subject(),
 				event.occurredAt()));
 		careRelationships.grant(user.subject(), event.patientId());
 		events.publishEvent(new EpisodeOpened(event.aggregateId(), event.patientId(), user.centerId(), event.occurredAt()));
 		return remember(event, "Episode opened", false);
+	}
+
+	private SyncResult replayOpen(SyncEvent event, Episode existing) {
+		if (!existing.getPatientId().equals(event.patientId())) {
+			return SyncResult.rejected(event.eventId(), "Episode id already used for another patient");
+		}
+		return remember(event, "Episode already existed", false);
 	}
 
 	private SyncResult changeStatus(SyncEvent event) {
@@ -138,7 +147,11 @@ public class EpisodeSyncService {
 			fieldRepository.save(new EpisodeField(event.aggregateId(), name, event.value(), event.occurredAt()));
 			return remember(event, "Field set", false);
 		}
-		EpisodeField stored = current.get();
+		return mergeField(event, current.get(), name);
+	}
+
+	/** Last writer wins field by field; a concurrent edit keeps the losing value in the audit trail. */
+	private SyncResult mergeField(SyncEvent event, EpisodeField stored, String name) {
 		if (stored.getValue().equals(event.value())) {
 			return remember(event, "Field unchanged", false);
 		}

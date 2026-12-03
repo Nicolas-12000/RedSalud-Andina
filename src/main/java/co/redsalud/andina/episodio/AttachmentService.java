@@ -35,15 +35,19 @@ public class AttachmentService {
 		accessPolicy.requirePatientAccess(episode.getPatientId());
 		var existing = attachmentRepository.findById(attachmentId);
 		if (existing.isPresent()) {
-			if (!existing.get().getEpisodeId().equals(episodeId)) {
-				throw new EpisodeConflictException("Attachment id already used in another episode");
-			}
-			return AttachmentView.of(existing.get());
+			return replayOrConflict(existing.get(), episodeId);
 		}
 		String key = "episodes/" + episodeId + "/" + attachmentId;
 		storage.store(key, contentType, content);
 		return AttachmentView.of(attachmentRepository.save(
 				new Attachment(attachmentId, episodeId, fileName, contentType, content.length, key)));
+	}
+
+	private static AttachmentView replayOrConflict(Attachment existing, UUID episodeId) {
+		if (!existing.getEpisodeId().equals(episodeId)) {
+			throw new EpisodeConflictException("Attachment id already used in another episode");
+		}
+		return AttachmentView.of(existing);
 	}
 
 	@PreAuthorize("hasAnyRole('RURAL_DOCTOR','SPECIALIST','PATIENT')")

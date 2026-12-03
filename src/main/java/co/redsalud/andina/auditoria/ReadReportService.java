@@ -27,14 +27,22 @@ public class ReadReportService {
 	}
 
 	static String hash(List<ReadReport.Entry> reads) {
+		MessageDigest digest = sha256();
+		for (ReadReport.Entry e : reads) {
+			digest.update(line(e).getBytes(StandardCharsets.UTF_8));
+		}
+		return HexFormat.of().formatHex(digest.digest());
+	}
+
+	private static String line(ReadReport.Entry e) {
+		return e.actor() + "|" + e.occurredAt() + "|" + e.reason() + "\n";
+	}
+
+	private static MessageDigest sha256() {
 		try {
-			MessageDigest digest = MessageDigest.getInstance("SHA-256");
-			for (ReadReport.Entry e : reads) {
-				digest.update((e.actor() + "|" + e.occurredAt() + "|" + e.reason() + "\n").getBytes(StandardCharsets.UTF_8));
-			}
-			return HexFormat.of().formatHex(digest.digest());
+			return MessageDigest.getInstance("SHA-256");
 		} catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException(e);
+			throw new IllegalStateException("SHA-256 is mandatory in every JVM", e);
 		}
 	}
 }

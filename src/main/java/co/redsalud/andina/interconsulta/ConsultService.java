@@ -41,10 +41,7 @@ public class ConsultService {
 	public ConsultView request(UUID id, UUID episodeId, UUID patientId, String specialty) {
 		var existing = consultRepository.findById(id);
 		if (existing.isPresent()) {
-			if (existing.get().sameRequestAs(episodeId, patientId, specialty)) {
-				return ConsultView.of(existing.get());
-			}
-			throw new ConsultConflictException("Interconsulta id " + id + " was already used for a different request");
+			return replayOrConflict(existing.get(), episodeId, patientId, specialty);
 		}
 		accessPolicy.requirePatientAccess(patientId);
 		CurrentUser user = CurrentUser.fromContext();
@@ -115,6 +112,13 @@ public class ConsultService {
 	public List<ConsultView> pending(Duration olderThan) {
 		return consultRepository.findOpenNotUpdatedSince(Instant.now().minus(olderThan), PageRequest.of(0, MAX_PENDING))
 				.stream().map(ConsultView::of).toList();
+	}
+
+	private static ConsultView replayOrConflict(Consult existing, UUID episodeId, UUID patientId, String specialty) {
+		if (!existing.sameRequestAs(episodeId, patientId, specialty)) {
+			throw new ConsultConflictException("Interconsulta id " + existing.getId() + " was already used for a different request");
+		}
+		return ConsultView.of(existing);
 	}
 
 	private Consult find(UUID id) {

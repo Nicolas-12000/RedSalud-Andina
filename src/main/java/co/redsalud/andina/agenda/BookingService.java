@@ -31,10 +31,7 @@ public class BookingService {
 	public BookingView book(UUID bookingId, UUID slotId, UUID patientId, UUID bookedBy) {
 		var existing = bookingRepository.findById(bookingId);
 		if (existing.isPresent()) {
-			if (existing.get().sameRequestAs(slotId, patientId)) {
-				return BookingView.of(existing.get(), slotRepository.findById(slotId).orElseThrow());
-			}
-			throw new AgendaConflictException("Booking id " + bookingId + " was already used for a different request");
+			return replayOrConflict(existing.get(), slotId, patientId);
 		}
 		Slot slot = slotRepository.findById(slotId).orElseThrow(() -> new SlotNotFoundException(slotId));
 		try {
@@ -44,5 +41,12 @@ public class BookingService {
 		} catch (DataIntegrityViolationException e) {
 			throw new AgendaConflictException("Slot " + slotId + " is already booked");
 		}
+	}
+
+	private BookingView replayOrConflict(Booking existing, UUID slotId, UUID patientId) {
+		if (!existing.sameRequestAs(slotId, patientId)) {
+			throw new AgendaConflictException("Booking id " + existing.getId() + " was already used for a different request");
+		}
+		return BookingView.of(existing, slotRepository.findById(slotId).orElseThrow());
 	}
 }
