@@ -2,6 +2,7 @@ package co.redsalud.andina.api;
 
 import java.util.UUID;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +25,8 @@ class ConsultationOrchestrator {
 	private final ConsultService consultService;
 	private final BookingService bookingService;
 
+	/** Same rule as ConsultService.markScheduled, checked before booking so no other role touches the agenda. */
+	@PreAuthorize("hasRole('RURAL_DOCTOR')")
 	@Transactional
 	ConsultView schedule(UUID consultId, UUID bookingId, UUID slotId) {
 		ConsultView consult = consultService.get(consultId);

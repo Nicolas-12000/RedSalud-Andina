@@ -126,6 +126,27 @@ class ConsultTests {
 		assertThat(bookingRepository.existsBySlotId(wrongSpecialty.getId())).isFalse();
 	}
 
+	/**
+	 * Found with the Postman suite: the orchestrator booked the slot before any role check, so the patient of the
+	 * interconsulta got a 409 that told whether the slot was taken instead of a 403.
+	 */
+	@Test
+	void onlyTheRuralDoctorCanScheduleAndTheCheckComesBeforeBooking() throws Exception {
+		careRelationships.grant(doctor, patient);
+		request().andExpect(status().isOk());
+		Slot taken = slot("cardiology");
+		schedule(UUID.randomUUID(), taken).andExpect(status().isOk());
+		Slot free = slot("cardiology");
+
+		for (Slot slot : new Slot[] { taken, free }) {
+			mockMvc.perform(post("/api/interconsultas/{id}/schedule", consultId).with(as(patient, Role.PATIENT))
+							.contentType(MediaType.APPLICATION_JSON)
+							.content("{\"bookingId\":\"%s\",\"slotId\":\"%s\"}".formatted(UUID.randomUUID(), slot.getId())))
+					.andExpect(status().isForbidden());
+		}
+		assertThat(bookingRepository.existsBySlotId(free.getId())).isFalse();
+	}
+
 	@Test
 	void onlyTheAssignedSpecialistCanAttend() throws Exception {
 		careRelationships.grant(doctor, patient);
