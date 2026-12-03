@@ -30,6 +30,6 @@ jobs:
         with:
           name: reports
           path: |
-            target/surefire-reports
-            target/site/jacoco
+            */target/surefire-reports
+            coverage/target/site/jacoco
           retention-days: 7

@@ -38,7 +38,7 @@ export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"
 3. En otra terminal, iniciar la app:
 
    ```sh
-   ./mvnw spring-boot:run -Dspring-boot.run.profiles=postman
+   ./mvnw -pl app -am spring-boot:run -Dspring-boot.run.profiles=postman
    ```
 
    El perfil `postman` acepta exclusivamente el emisor local configurado. Mantiene

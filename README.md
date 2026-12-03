@@ -34,6 +34,34 @@ Reglas, verificadas por `ModularityTests` (`ApplicationModules.of(...).verify()`
 - Las dependencias van en un solo sentido: `api` -> módulos. `auditoria` e `identidad` no dependen de nadie, así que cualquier
   módulo puede llamarlos sin ciclos.
 
+### Un módulo Maven por módulo
+
+Cada módulo de la tabla es además un módulo Maven con su propio `pom.xml`, que declara solo las dependencias que usa.
+Así la dirección de las dependencias la impone también el compilador: Maven rechaza ciclos, y un módulo no puede importar
+otro que no tenga declarado.
+
+```
+pom.xml            agregador (packaging pom): versiones, plugins y la lista de módulos
+identidad/         sin dependencias internas
+auditoria/         -> identidad
+agenda/            -> identidad
+interconsulta/     -> identidad
+episodio/          -> auditoria, identidad
+legado/            -> auditoria, identidad
+receta/            -> auditoria, identidad
+analitica/         -> episodio, interconsulta
+api/               -> todos los anteriores (controladores REST)
+app/               -> api; RedsaludAndinaApplication, configuración (application*.yml), migración compartida,
+                      jar ejecutable y tests de integración
+coverage/          une la cobertura de todos los módulos y aplica la barrera del 70 %
+```
+
+Cada módulo lleva su código en `<módulo>/src/main/java/co/redsalud/andina/<módulo>/` y sus migraciones en
+`<módulo>/src/main/resources/db/migration/<módulo>/`. Los paquetes no cambiaron, así que Spring Modulith sigue viendo los
+mismos módulos; `ModularityTests` comprueba además que los nueve se detectan desde sus jars. Los tests unitarios puros viven
+en su módulo (`legado`, `analitica`); los que levantan el contexto de Spring viven en `app`, que es el único módulo con
+todos los demás en el classpath.
+
 ### Pocos controladores, orquestadores solo donde hacen falta
 
 Los controladores no viven en los módulos. El módulo `api` tiene cuatro: `SchedulingController` (agenda e
@@ -127,7 +155,7 @@ Necesita Java 21 y Docker (para PostgreSQL).
 
 ```bash
 docker compose up -d                      # PostgreSQL en localhost:5432
-./mvnw spring-boot:run                    # el perfil "dev" es el predeterminado
+./mvnw -pl app -am spring-boot:run      # el perfil "dev" es el predeterminado
 ```
 
 | Variable | Valor por defecto en `dev` | Obligatoria en otros perfiles |
@@ -143,11 +171,14 @@ docker compose up -d                      # PostgreSQL en localhost:5432
 farmacia que solo escribe en el log y un cliente del legado de mentira.
 
 ```bash
-./mvnw verify                             # tests + verificación de cobertura (líneas >= 70 %)
+./mvnw verify                             # todos los módulos: tests + verificación de cobertura (líneas >= 70 %)
+./mvnw -pl legado -am verify              # un módulo y los que necesita
 ```
 
-Los tests corren sobre H2 en modo PostgreSQL (`application-test.yml`), así que no hace falta Docker. El reporte de cobertura está en
-`target/site/jacoco/index.html`.
+El jar ejecutable queda en `app/target/app-0.0.1-SNAPSHOT-exec.jar`.
+
+Los tests corren sobre H2 en modo PostgreSQL (`application-test.yml`), así que no hace falta Docker. El reporte de cobertura combinado está en
+`coverage/target/site/jacoco/index.html`.
 
 ### Integración continua
 
