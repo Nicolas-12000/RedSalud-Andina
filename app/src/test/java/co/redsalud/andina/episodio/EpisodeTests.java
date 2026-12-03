@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -200,6 +201,15 @@ class EpisodeTests {
 				.andExpect(content().contentType(MediaType.IMAGE_PNG))
 				.andExpect(content().bytes(bytes));
 		assertThat(auditStore.findByResource("attachment", attachmentId.toString())).hasSize(1);
+	}
+
+	@Test
+	void uploadThatIsNotMultipartIsABadRequestNotAServerError() throws Exception {
+		sync(doctor, "[" + opened(UUID.randomUUID(), 0, T0) + "]");
+		mockMvc.perform(put("/api/episodes/{e}/attachments/{a}", episodeId, UUID.randomUUID()).with(as(doctor, Role.RURAL_DOCTOR))
+						.contentType(MediaType.APPLICATION_JSON).content("{}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
 	}
 
 	private ResultActions sync(UUID caller, String batch) throws Exception {

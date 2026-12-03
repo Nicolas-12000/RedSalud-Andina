@@ -19,6 +19,11 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: ${COGNITO_ISSUER_URI}
+  mvc:
+    # Los errores del propio Spring MVC (validación, ruta inexistente, método no permitido) salen como
+    # application/problem+json, igual que los de dominio que traduce ApiExceptionHandler.
+    problemdetails:
+      enabled: true
   servlet:
     multipart:
       max-file-size: 20MB

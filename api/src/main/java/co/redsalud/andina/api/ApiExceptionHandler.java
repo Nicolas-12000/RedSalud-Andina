@@ -6,6 +6,8 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 
 import co.redsalud.andina.agenda.AgendaConflictException;
 import co.redsalud.andina.agenda.SlotNotFoundException;
@@ -94,5 +96,16 @@ class ApiExceptionHandler {
 	@ExceptionHandler(LegacyTranslationException.class)
 	ProblemDetail legacyTranslation(LegacyTranslationException ex) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, ex.getMessage());
+	}
+
+	/** Found with the Postman suite: an upload that is not multipart/form-data used to escape as a 500. */
+	@ExceptionHandler(MultipartException.class)
+	ProblemDetail notMultipart(MultipartException ex) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "The attachment must be sent as multipart/form-data with a 'file' part");
+	}
+
+	@ExceptionHandler(MaxUploadSizeExceededException.class)
+	ProblemDetail tooLarge(MaxUploadSizeExceededException ex) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, "The attachment exceeds the maximum upload size");
 	}
 }

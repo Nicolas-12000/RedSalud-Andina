@@ -27,6 +27,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 
 /** Scheduling entry point: availability, bookings and interconsultas. Single-module calls go straight to the services. */
@@ -64,7 +65,7 @@ class SchedulingController {
 
 	@GetMapping("/agenda/slots")
 	List<SlotView> availableSlots(@RequestParam @NotBlank String specialty,
-			@RequestParam(required = false) Instant from, @RequestParam(defaultValue = "50") int size) {
+			@RequestParam(required = false) Instant from, @RequestParam(defaultValue = "50") @Positive int size) {
 		return slotService.findAvailable(specialty, from != null ? from : Instant.now(), size);
 	}
 

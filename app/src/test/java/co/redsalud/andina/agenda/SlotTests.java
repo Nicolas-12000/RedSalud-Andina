@@ -4,6 +4,7 @@ import static co.redsalud.andina.TestTokens.as;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -60,6 +61,18 @@ class SlotTests {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"startAt\":\"%s\",\"endAt\":\"%s\"}".formatted(start, start.minusSeconds(60))))
 				.andExpect(status().isBadRequest());
+	}
+
+	/** Found with the Postman suite: a non-positive page size used to reach PageRequest.of and answer 500. */
+	@Test
+	void nonPositivePageSizeIsABadRequestInProblemFormat() throws Exception {
+		for (String size : new String[] { "0", "-1" }) {
+			mockMvc.perform(get("/api/agenda/slots").param("specialty", specialty).param("size", size)
+					.with(as(UUID.randomUUID(), Role.RURAL_DOCTOR)))
+					.andExpect(status().isBadRequest())
+					.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+					.andExpect(jsonPath("$.status").value(400));
+		}
 	}
 
 	@Test
