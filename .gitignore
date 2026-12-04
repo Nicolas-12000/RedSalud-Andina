@@ -35,3 +35,6 @@ build/
 # Generated local signing key and short-lived Postman tokens
 .local-jwt/
 postman/*.local.postman_environment.json
+
+# Reportes de Newman
+postman/reports/
