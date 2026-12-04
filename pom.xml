@@ -35,7 +35,7 @@
 		<java.version>21</java.version>
 		<spring-modulith.version>2.2.0-M1</spring-modulith.version>
 		<resilience4j.version>2.3.0</resilience4j.version>
-		<jacoco.version>0.8.13</jacoco.version>
+		<jacoco.version>0.8.16</jacoco.version>
 		<!-- Sólo el módulo app arranca con spring-boot:run; el resto son librerías. -->
 		<spring-boot.run.skip>true</spring-boot.run.skip>
 	</properties>
