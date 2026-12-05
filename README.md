@@ -154,13 +154,13 @@ El read model es un caché Caffeine acotado por instancia. Los datos personales 
 Necesita Java 21 y Docker (para PostgreSQL).
 
 ```bash
-docker compose up -d                      # PostgreSQL en localhost:5432
+docker compose up -d                      # PostgreSQL en 127.0.0.1:55432
 ./mvnw -pl app -am spring-boot:run      # el perfil "dev" es el predeterminado
 ```
 
 | Variable | Valor por defecto en `dev` | Obligatoria en otros perfiles |
 |---|---|---|
-| `DB_USER`, `DB_PASSWORD` | `andina` / `andina` (coinciden con `docker-compose.yml`) | sí |
+| `DB_USER`, `DB_PASSWORD` | `redsalud_postman` / `redsalud_postman` (coinciden con `docker-compose.yml`) | sí |
 | `COGNITO_ISSUER_URI` | valor de relleno, se resuelve de forma perezosa | sí |
 | `ANALYTICS_PSEUDONYM_KEY` | clave solo para desarrollo | sí |
 | `OTLP_TRACES_ENDPOINT` | `http://localhost:4318/v1/traces` | opcional |

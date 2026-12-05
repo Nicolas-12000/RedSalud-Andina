@@ -52,6 +52,9 @@ export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"
    - `RedSalud-Andina.postman_collection.json`
    - `RedSalud-Andina.local.postman_environment.json`
 
+   Arriba a la derecha elegir **RedSalud Andina - JWT local (24 horas)**. Con *No Environment* la colección se detiene
+   con un aviso; el ambiente **Cognito (completar tokens)** trae los tokens vacíos y todo responde 401.
+
 ## Ejecutar
 
 ### Sin interfaz (Newman)
@@ -74,7 +77,7 @@ apuntar antes Settings → General → Working directory a esta carpeta `postman
 La colección genera los identificadores y guarda los recursos creados automáticamente. Los tokens se eligen
 por petición; no es necesario pegarlos en cada request. El paciente local tiene el mismo `sub` que la variable
 de ambiente `patientId`. La primera petición Health reinicia los identificadores del escenario para repetirlo.
-Las carpetas 07 a 10 crean sus propios datos, así que también se pueden ejecutar solas.
+Las carpetas 07 a 10 crean sus propios datos, así que también se pueden ejecutar solas. La 06 usa el episodio de la 01: ejecutar antes 00 y 01.
 Las pruebas crean datos ficticios en la base de datos configurada y no los eliminan.
 
 ### Qué cubre
