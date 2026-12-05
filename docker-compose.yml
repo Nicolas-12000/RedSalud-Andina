@@ -1,4 +1,22 @@
 services:
+  # Base para el perfil "dev" (el predeterminado). Coincide con application-dev.yml.
+  postgres-dev:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: andina
+      POSTGRES_USER: ${DB_USER:-andina}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-andina}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - dev-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  # Base aislada para el perfil "postman" y la colección de Newman (ver postman/README.md).
   postgres:
     image: postgres:16
     environment:
@@ -14,5 +32,21 @@ services:
       interval: 2s
       timeout: 3s
       retries: 15
+
+  # La app empaquetada con el Dockerfile, en perfil "dev". Solo arranca con --profile app.
+  app:
+    profiles: ["app"]
+    build: .
+    environment:
+      DB_URL: jdbc:postgresql://postgres-dev:5432/andina
+      DB_USER: ${DB_USER:-andina}
+      DB_PASSWORD: ${DB_PASSWORD:-andina}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres-dev:
+        condition: service_healthy
+
 volumes:
+  dev-pgdata:
   postman-pgdata:

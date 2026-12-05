@@ -154,13 +154,28 @@ El read model es un caché Caffeine acotado por instancia. Los datos personales 
 Necesita Java 21 y Docker (para PostgreSQL).
 
 ```bash
-docker compose up -d                      # PostgreSQL en 127.0.0.1:55432
-./mvnw -pl app -am spring-boot:run      # el perfil "dev" es el predeterminado
+docker compose up -d postgres-dev         # PostgreSQL del perfil dev en 127.0.0.1:5432, base "andina"
+./mvnw -pl app -am spring-boot:run        # el perfil "dev" es el predeterminado
+```
+
+`docker-compose.yml` define dos bases separadas y la app:
+
+| Servicio | Para qué | Puerto | Base / usuario / clave |
+|---|---|---|---|
+| `postgres-dev` | perfil `dev` (el predeterminado) | `127.0.0.1:5432` | `andina` / `andina` / `andina` |
+| `postgres` | perfil `postman` y la colección Newman ([postman/README.md](postman/README.md)) | `127.0.0.1:55432` | `redsalud_postman` / `redsalud_postman` / `redsalud_postman` |
+| `app` | la app empaquetada con el `Dockerfile`, en perfil `dev` contra `postgres-dev`; solo arranca con `--profile app` | `127.0.0.1:8080` | — |
+
+Para correr también la app en un contenedor (no hace falta Java en la máquina):
+
+```bash
+docker compose --profile app up -d --build app   # también levanta postgres-dev
 ```
 
 | Variable | Valor por defecto en `dev` | Obligatoria en otros perfiles |
 |---|---|---|
-| `DB_USER`, `DB_PASSWORD` | `redsalud_postman` / `redsalud_postman` (coinciden con `docker-compose.yml`) | sí |
+| `DB_URL` | `jdbc:postgresql://localhost:5432/andina` (el servicio `app` usa `postgres-dev:5432`) | — |
+| `DB_USER`, `DB_PASSWORD` | `andina` / `andina` (coinciden con `postgres-dev` en `docker-compose.yml`) | sí |
 | `COGNITO_ISSUER_URI` | valor de relleno, se resuelve de forma perezosa | sí |
 | `ANALYTICS_PSEUDONYM_KEY` | clave solo para desarrollo | sí |
 | `OTLP_TRACES_ENDPOINT` | `http://localhost:4318/v1/traces` | opcional |

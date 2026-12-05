@@ -1,9 +1,8 @@
 spring:
   datasource:
-    # Misma base que levanta docker-compose.yml.
-    url: jdbc:postgresql://127.0.0.1:55432/redsalud_postman
-    username: ${DB_USER:redsalud_postman}
-    password: ${DB_PASSWORD:redsalud_postman}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/andina}
+    username: ${DB_USER:andina}
+    password: ${DB_PASSWORD:andina}
   security:
     oauth2:
       resourceserver:
