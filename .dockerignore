@@ -1,0 +1,7 @@
+# coverage NO se excluye: es módulo del pom raíz y Maven lo exige aunque se construya solo app.
+.git
+**/target
+.local-jwt
+.vscode
+docs
+postman

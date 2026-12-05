@@ -188,6 +188,22 @@ Maven, permisos mínimos y los reportes como artefacto. Un segundo job, `postman
 Postman completa con Newman (ver [postman/README.md](postman/README.md)). Dependabot propone cada semana actualizaciones de Maven y de GitHub Actions.
 El despliegue y el rollback forman parte del trabajo de AWS.
 
+### Imagen de Docker (demo en ECS Fargate)
+
+El [Dockerfile](Dockerfile) construye el jar y lo corre en un JRE 21 como usuario sin privilegios, en el puerto 8080.
+
+```bash
+docker build -t redsalud-andina .         # en Mac con chip M: --platform linux/amd64
+docker run --rm -p 8080:8080 \
+  -e SPRING_DATASOURCE_URL=jdbc:postgresql://host.docker.internal:55432/redsalud_postman \
+  -e SPRING_DATASOURCE_USERNAME=redsalud_postman -e SPRING_DATASOURCE_PASSWORD=redsalud_postman \
+  redsalud-andina
+```
+
+En la task definition bastan `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`. La demo
+corre con el perfil `dev` (stubs) y la exportación OTLP viene apagada en la imagen. El health check del balanceador es
+`/actuator/health`, que es público; el resto de `/actuator` exige rol. Sin un `COGNITO_ISSUER_URI` real, la API responde 401.
+
 ### Tests
 
 | Área | Test |
