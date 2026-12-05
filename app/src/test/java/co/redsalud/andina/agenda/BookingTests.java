@@ -26,6 +26,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
@@ -36,12 +38,14 @@ import co.redsalud.andina.agenda.internal.SlotRepository;
 @SpringBootTest
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 class BookingTests {
 
 	@Autowired MockMvc mockMvc;
 	@Autowired SlotRepository slotRepository;
 	@Autowired BookingRepository bookingRepository;
 	@Autowired BookingService bookingService;
+	@Autowired ApplicationEvents events;
 
 	@Test
 	void secondBookingOfTheSameSlotReturns409() throws Exception {
@@ -65,6 +69,9 @@ class BookingTests {
 
 		assertThat(bookingRepository.existsBySlotId(slot.getId())).isTrue();
 		assertThat(bookingRepository.findAll().stream().filter(b -> b.getSlotId().equals(slot.getId()))).hasSize(1);
+		// A replayed request must not announce the booking twice.
+		assertThat(events.stream(SlotBooked.class)).singleElement()
+				.satisfies(e -> assertThat(e.bookingId()).isEqualTo(bookingId));
 	}
 
 	@Test

@@ -31,8 +31,8 @@ Reglas, verificadas por `ModularityTests` (`ApplicationModules.of(...).verify()`
 - Las entidades viven en paquetes `internal`; los controladores viven solo en `api`.
 - Los módulos hablan por servicios públicos o por eventos (`ApplicationEventPublisher`). Los eventos que cruzan módulos son
   records en el paquete raíz de quien los publica.
-- Las dependencias van en un solo sentido: `api` -> módulos. `auditoria` e `identidad` no dependen de nadie, así que cualquier
-  módulo puede llamarlos sin ciclos.
+- Las dependencias van en un solo sentido: `api` -> módulos. `identidad` no depende de nadie y `auditoria` solo de `identidad`,
+  así que cualquier otro módulo puede llamarlos sin ciclos.
 
 ### Un módulo Maven por módulo
 

@@ -21,6 +21,10 @@
       "script": {
         "type": "text/javascript",
         "exec": [
+          "// Sin ambiente seleccionado, {{baseUrl}} queda sin resolver y Postman da un error poco claro.",
+          "if (!pm.environment.name || !pm.variables.get('baseUrl')) {",
+          "  throw new Error('Selecciona el ambiente \"RedSalud Andina - JWT local (24 horas)\" (arriba a la derecha). Genéralo con: node scripts/postman-jwt.mjs --serve');",
+          "}",
           "// Reiniciar los datos de negocio al comenzar cada ejecución completa.",
           "if (pm.info.requestName === 'Health público responde UP') {",
           "  ['episodeId','openEventId','bookingId','consultId','prescriptionId','attachmentId','directBookingId','slotStart','slotEnd','slotId','directSlotId','openedAt','fixtureText'].forEach(k => pm.collectionVariables.unset(k));",
