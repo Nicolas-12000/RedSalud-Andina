@@ -20,16 +20,20 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 class AuditTrailTests {
 
 	@Autowired AuditTrail auditTrail;
 	@Autowired AuditStore store;
 	@Autowired MockMvc mockMvc;
+	@Autowired ApplicationEvents events;
 
 	@AfterEach
 	void clearContext() {
@@ -43,6 +47,7 @@ class AuditTrailTests {
 
 		assertThatThrownBy(() -> auditTrail.recordRead("episode", resourceId, "  ")).isInstanceOf(ReasonRequiredException.class);
 		assertThat(store.findByResource("episode", resourceId)).isEmpty();
+		assertThat(events.stream(ClinicalRecordRead.class)).isEmpty();
 	}
 
 	@Test
@@ -59,6 +64,8 @@ class AuditTrailTests {
 			assertThat(r.reason()).isEqualTo("follow-up visit");
 			assertThat(r.occurredAt()).isNotNull();
 		});
+		assertThat(events.stream(ClinicalRecordRead.class)).singleElement()
+				.satisfies(e -> assertThat(e.resourceId()).isEqualTo(resourceId));
 	}
 
 	@Test
