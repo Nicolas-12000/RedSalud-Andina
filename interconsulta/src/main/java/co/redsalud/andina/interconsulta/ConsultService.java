@@ -28,12 +28,28 @@ public class ConsultService {
 
 	static final int MAX_ALERTS = 50;
 	static final int MAX_PENDING = 100;
+	static final int MAX_ACCESSIBLE = 100;
 
 	private final ConsultRepository consultRepository;
 	private final AlertRepository alertRepository;
 	private final AccessPolicy accessPolicy;
 	private final CareRelationships careRelationships;
 	private final ApplicationEventPublisher events;
+
+	/** Role-scoped list for UI selectors; full access is still rechecked when a consult is opened. */
+	@PreAuthorize("hasAnyRole('RURAL_DOCTOR','SPECIALIST','PATIENT')")
+	@Transactional(readOnly = true)
+	public List<ConsultView> listAccessible() {
+		CurrentUser user = CurrentUser.fromContext();
+		PageRequest page = PageRequest.of(0, MAX_ACCESSIBLE);
+		List<Consult> consults = switch (user.role()) {
+			case PATIENT -> consultRepository.findByPatientIdOrderByUpdatedAtDesc(user.subject(), page);
+			case RURAL_DOCTOR -> consultRepository.findByRequestedByOrderByUpdatedAtDesc(user.subject(), page);
+			case SPECIALIST -> consultRepository.findBySpecialistIdOrderByUpdatedAtDesc(user.subject(), page);
+			default -> List.of();
+		};
+		return consults.stream().map(ConsultView::of).toList();
+	}
 
 	/** Idempotent on the client-generated id. */
 	@PreAuthorize("hasRole('RURAL_DOCTOR')")

@@ -19,6 +19,7 @@ import co.redsalud.andina.agenda.BookingService;
 import co.redsalud.andina.agenda.BookingView;
 import co.redsalud.andina.agenda.SlotService;
 import co.redsalud.andina.agenda.SlotView;
+import co.redsalud.andina.agenda.SpecialistOption;
 import co.redsalud.andina.identidad.CurrentUser;
 import co.redsalud.andina.interconsulta.AlertView;
 import co.redsalud.andina.interconsulta.ConsultService;
@@ -69,6 +70,16 @@ class SchedulingController {
 		return slotService.findAvailable(specialty, from != null ? from : Instant.now(), size);
 	}
 
+	@GetMapping("/agenda/specialties")
+	List<String> specialties() {
+		return slotService.specialties();
+	}
+
+	@GetMapping("/agenda/specialists")
+	List<SpecialistOption> specialists(@RequestParam @NotBlank String specialty) {
+		return slotService.specialists(specialty, Instant.now());
+	}
+
 	/** PUT with a client-generated id, so a retry after a network cut gives the same result. */
 	@PutMapping("/agenda/bookings/{bookingId}")
 	BookingView book(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID bookingId,
@@ -101,6 +112,11 @@ class SchedulingController {
 	@GetMapping("/interconsultas/pending")
 	List<ConsultView> pendingConsults(@RequestParam(defaultValue = "PT24H") java.time.Duration olderThan) {
 		return consultService.pending(olderThan);
+	}
+
+	@GetMapping("/interconsultas")
+	List<ConsultView> accessibleConsults() {
+		return consultService.listAccessible();
 	}
 
 	@GetMapping("/interconsultas/alerts")

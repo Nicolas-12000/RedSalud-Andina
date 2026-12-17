@@ -25,12 +25,14 @@ import co.redsalud.andina.episodio.AttachmentView;
 import co.redsalud.andina.episodio.EpisodeService;
 import co.redsalud.andina.episodio.EpisodeSyncService;
 import co.redsalud.andina.episodio.EpisodeView;
+import co.redsalud.andina.episodio.EpisodeSummary;
 import co.redsalud.andina.episodio.SyncEvent;
 import co.redsalud.andina.episodio.SyncResult;
 import co.redsalud.andina.legado.LegacyHistoryService;
 import co.redsalud.andina.legado.PatientHistory;
 import co.redsalud.andina.receta.PrescriptionService;
 import co.redsalud.andina.receta.PrescriptionView;
+import co.redsalud.andina.receta.PrescriptionSummary;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -57,6 +59,11 @@ class ClinicalController {
 	@PostMapping("/sync/events")
 	List<SyncResult> sync(@RequestBody List<@Valid SyncEvent> events) {
 		return syncService.sync(events);
+	}
+
+	@GetMapping("/episodes")
+	List<EpisodeSummary> accessibleEpisodes() {
+		return episodeService.listAccessible();
 	}
 
 	@GetMapping("/episodes/{episodeId}")
@@ -94,6 +101,11 @@ class ClinicalController {
 	@GetMapping("/prescriptions/{prescriptionId}")
 	PrescriptionView prescription(@PathVariable UUID prescriptionId, @RequestHeader(REASON_HEADER) String reason) {
 		return prescriptionService.read(prescriptionId, reason);
+	}
+
+	@GetMapping("/prescriptions")
+	List<PrescriptionSummary> accessiblePrescriptions() {
+		return prescriptionService.listAccessible();
 	}
 
 	@GetMapping("/patients/{patientId}/legacy-history")

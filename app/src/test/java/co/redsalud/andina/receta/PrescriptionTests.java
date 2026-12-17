@@ -111,6 +111,21 @@ class PrescriptionTests {
 		assertThat(auditStore.findByResource("prescription", prescriptionId.toString())).hasSize(1);
 	}
 
+	@Test
+	void prescriptionSelectorReturnsMetadataOnlyToRelatedUsers() throws Exception {
+		careRelationships.grant(specialist, patient);
+		save("paracetamol").andExpect(status().isOk());
+
+		for (var caller : new Object[][] { { specialist, Role.SPECIALIST }, { patient, Role.PATIENT } }) {
+			mockMvc.perform(get("/api/prescriptions").with(as((UUID) caller[0], (Role) caller[1])))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$[?(@.id=='%s')].patientId".formatted(prescriptionId)).value(patient.toString()))
+					.andExpect(jsonPath("$[?(@.id=='%s')].content".formatted(prescriptionId)).doesNotExist());
+		}
+		mockMvc.perform(get("/api/prescriptions").with(as(UUID.randomUUID(), Role.PATIENT)))
+				.andExpect(jsonPath("$[?(@.id=='%s')]".formatted(prescriptionId)).isEmpty());
+	}
+
 	// Async dispatches of other tests may still arrive on the shared mock, so only count this test's prescription.
 	private boolean isThisPrescription(PrescriptionSigned message) {
 		return message.prescriptionId().equals(prescriptionId);

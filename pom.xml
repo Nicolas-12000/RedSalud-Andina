@@ -35,6 +35,7 @@
 		<java.version>21</java.version>
 		<spring-modulith.version>2.2.0-M1</spring-modulith.version>
 		<resilience4j.version>2.3.0</resilience4j.version>
+		<aws.sdk.version>2.60.4</aws.sdk.version>
 		<jacoco.version>0.8.13</jacoco.version>
 		<!-- Sólo el módulo app arranca con spring-boot:run; el resto son librerías. -->
 		<spring-boot.run.skip>true</spring-boot.run.skip>
@@ -42,6 +43,13 @@
 
 	<dependencyManagement>
 		<dependencies>
+			<dependency>
+				<groupId>software.amazon.awssdk</groupId>
+				<artifactId>bom</artifactId>
+				<version>${aws.sdk.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
 			<dependency>
 				<groupId>co.redsalud</groupId>
 				<artifactId>identidad</artifactId>

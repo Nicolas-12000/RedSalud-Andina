@@ -1,7 +1,7 @@
-FROM eclipse-temurin:21-jdk AS build
+FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
 COPY . .
-RUN ./mvnw -B -ntp -q -pl app -am package -DskipTests
+RUN mvn -B -ntp -q -pl app -am package -DskipTests
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app

@@ -17,4 +17,7 @@ public interface SlotRepository extends JpaRepository<Slot, UUID> {
 			order by s.startAt
 			""")
 	List<Slot> findAvailable(String specialty, Instant from, Pageable pageable);
+
+	@Query("select distinct s.specialty from Slot s where s.specialty is not null order by s.specialty")
+	List<String> findSpecialties(Pageable pageable);
 }

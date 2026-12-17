@@ -173,6 +173,21 @@ class EpisodeTests {
 	}
 
 	@Test
+	void patientsAndProfessionalsListOnlyTheirAccessibleEpisodeMetadata() throws Exception {
+		sync(doctor, "[" + opened(UUID.randomUUID(), 0, T0) + "]");
+
+		for (var caller : new Object[][] { { doctor, Role.RURAL_DOCTOR }, { patient, Role.PATIENT } }) {
+			mockMvc.perform(get("/api/episodes").with(as((UUID) caller[0], (Role) caller[1])))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$[?(@.id=='%s')].patientId".formatted(episodeId)).value(patient.toString()))
+					.andExpect(jsonPath("$[?(@.id=='%s')].fields".formatted(episodeId)).doesNotExist());
+		}
+		mockMvc.perform(get("/api/episodes").with(as(UUID.randomUUID(), Role.SPECIALIST)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[?(@.id=='%s')]".formatted(episodeId)).isEmpty());
+	}
+
+	@Test
 	void aProfessionalWithoutRelationshipCannotReadAndLeavesNoReadRecord() throws Exception {
 		sync(doctor, "[" + opened(UUID.randomUUID(), 0, T0) + "]");
 

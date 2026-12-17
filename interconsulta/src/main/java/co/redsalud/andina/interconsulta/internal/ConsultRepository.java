@@ -13,4 +13,10 @@ public interface ConsultRepository extends JpaRepository<Consult, UUID> {
 
 	@Query("select c from Consult c where c.status <> co.redsalud.andina.interconsulta.ConsultStatus.CLOSED and c.updatedAt < :cutoff order by c.updatedAt")
 	List<Consult> findOpenNotUpdatedSince(Instant cutoff, Pageable pageable);
+
+	List<Consult> findByPatientIdOrderByUpdatedAtDesc(UUID patientId, Pageable pageable);
+
+	List<Consult> findByRequestedByOrderByUpdatedAtDesc(UUID requestedBy, Pageable pageable);
+
+	List<Consult> findBySpecialistIdOrderByUpdatedAtDesc(UUID specialistId, Pageable pageable);
 }

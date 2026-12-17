@@ -5,6 +5,9 @@ Los datos clínicos no pueden salir del país (una sola región de AWS).
 
 Spring Boot 4.2.0, Java 21, Maven, paquete base `co.redsalud.andina`.
 
+El cliente web Next.js está en [`frontend/`](frontend/README.md). Consume el API Gateway desplegado, autentica contra
+Cognito y ofrece vistas para agenda, interconsultas, episodios y analítica.
+
 ## Arquitectura
 
 Es un **monolito modular** (Spring Modulith). Un módulo por contexto delimitado y un esquema de PostgreSQL por módulo.
@@ -167,6 +170,10 @@ docker compose up -d                      # PostgreSQL en 127.0.0.1:55432
 | `TRACING_SAMPLING_PROBABILITY` | `0.1` | opcional |
 | `OTLP_METRICS_EXPORT_ENABLED` | `false` (las métricas se consultan por scraping) | opcional |
 
+El perfil `aws` agrega `AWS_REGION`, `ATTACHMENTS_S3_BUCKET`, `ATTACHMENTS_KMS_KEY_ARN` y
+`PHARMACY_SQS_QUEUE_URL`. La task desplegada recibe las credenciales de base de datos y la clave de seudonimización
+desde Secrets Manager, no desde la imagen ni desde este repositorio.
+
 `dev` usa stubs locales: adjuntos en disco, un almacén de auditoría respaldado por la base de datos, un despachador de
 farmacia que solo escribe en el log y un cliente del legado de mentira.
 
@@ -200,9 +207,10 @@ docker run --rm -p 8080:8080 \
   redsalud-andina
 ```
 
-En la task definition bastan `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`. La demo
-corre con el perfil `dev` (stubs) y la exportación OTLP viene apagada en la imagen. El health check del balanceador es
-`/actuator/health`, que es público; el resto de `/actuator` exige rol. Sin un `COGNITO_ISSUER_URI` real, la API responde 401.
+La task desplegada corre con el perfil `aws`: usa un RDS PostgreSQL exclusivo de DreamTeam, S3 para adjuntos, SQS FIFO para farmacia y Cognito real.
+La exportación OTLP viene apagada en ese perfil. El health check del balanceador es `/actuator/health`, que es público;
+el resto de `/actuator` exige rol. El inventario, endpoints y comprobaciones están en
+[docs/aws-deployment.md](docs/aws-deployment.md).
 
 ### Tests
 
@@ -225,8 +233,8 @@ corre con el perfil `dev` (stubs) y la exportación OTLP viene apagada en la ima
 | RF-01 roles | Roles y atributos a partir de los grupos y claims de Cognito. El registro de usuarios es de Cognito; no hay tabla de perfiles. |
 | RF-02 agenda | Hecho. |
 | RF-03 videoconsulta | Ciclo de vida del episodio con sala de espera, admisión y asistencia. El servicio de señalización de video no está construido. |
-| RF-04 adjuntos | Hecho sobre almacenamiento local; S3 con KMS está pendiente. |
-| RF-05 receta | Hecho; el lado de la farmacia es un stub hasta tener SQS. |
+| RF-04 adjuntos | Hecho: disco local en `dev` y S3 versionado con SSE-KMS en el perfil `aws`. |
+| RF-05 receta | Hecho: logger local en `dev` y SQS FIFO con cola de mensajes muertos en el perfil `aws`. |
 | RF-06 historial del legado | Hecho. |
 | RF-07 interconsulta | Estados, alertas en cada cambio y la lista de seguimiento (`GET /api/interconsultas/pending`): interconsultas no cerradas y sin movimiento durante un tiempo dado (24 h por defecto). |
 | RF-08 auditoría | Hecho, incluidas las solicitudes rechazadas. |
@@ -236,16 +244,16 @@ corre con el perfil `dev` (stubs) y la exportación OTLP viene apagada en la ima
 Las vistas BPMN de los cuatro procesos, con las fichas de tareas y la lista de divergencias frente a la propuesta del caso,
 están en [docs/bpmn.md](docs/bpmn.md).
 
-## Pendiente (AWS, planificado a continuación)
+## Despliegue AWS actual
 
-- Implementación de `AdjuntoStorage` con S3 + KMS; bucket sin réplica entre regiones.
-- Implementación de `AuditStore` con S3 Object Lock (modo compliance).
-- Publicador SQS detrás de `PharmacyDispatcher` (el outbox ya lo alimenta), con cola de mensajes muertos.
-- ElastiCache o DynamoDB como segundo nivel del read model.
-- Configuración de región única en `application.yml` y la guarda que impide que un cliente AWS use otra región.
-- Perfil `prod`, TLS y claves KMS por contexto con rotación.
-- Reglas de retención (larga para historial y auditoría, con expiración para adjuntos temporales) como políticas de ciclo de vida de S3.
-- El dashboard del SLO, una sonda externa para caídas totales y el pipeline de despliegue con rollback en 10 minutos o menos.
+La aplicación está desplegada en `us-east-1` mediante API Gateway, authorizer JWT de Cognito, ALB y ECS Fargate.
+RDS PostgreSQL conserva los datos; S3 almacena los adjuntos y SQS FIFO desacopla farmacia. El health check público y una ruta
+autenticada con un usuario temporal de Cognito fueron verificados de extremo a extremo. Consulta el inventario completo
+y los límites restantes en [docs/aws-deployment.md](docs/aws-deployment.md).
+
+Quedan como evolución: el proveedor real del sistema legado, S3 Object Lock como archivo secundario de auditoría,
+un segundo nivel distribuido para el read model, certificados para TLS también entre API Gateway y ALB, políticas de
+retención específicas, dashboard/sonda externa y un pipeline de despliegue con rollback automatizado.
 
 Otros límites conocidos: los objetivos de rendimiento del legado (p95 <= 2 s en la vista, <= 6 s directo) se hacen cumplir en la
 consulta directa con un timeout y se miden con un timer, pero no se han probado bajo carga; varias consultas simultáneas por
@@ -253,14 +261,14 @@ el mismo paciente consultan cada una al legado.
 
 ## ADRs
 
-### ADR-01: Aurora PostgreSQL Multi-AZ como almacén transaccional único
+### ADR-01: RDS PostgreSQL dedicado como almacén transaccional único
 
 - **Contexto:** Agenda, episodio, receta e interconsulta necesitan consistencia fuerte (sin doble reserva, recetas firmadas que
   nunca cambian) y comparten transacciones en algunos flujos. Se consideró usar DynamoDB por contexto.
-- **Decisión:** Un clúster Aurora PostgreSQL Multi-AZ, un esquema por módulo, para el dominio clínico transaccional. Los perfiles
+- **Decisión:** Una instancia RDS PostgreSQL privada y exclusiva de DreamTeam, con un esquema por módulo, para el dominio clínico transaccional. Los perfiles
   de identidad también viven en el esquema `identidad`; Cognito sigue siendo el proveedor de identidad. DynamoDB es solo un
   candidato para el segundo nivel de caché del read model del legado.
-- **Consecuencias:** Transacciones reales y restricciones únicas. Un solo clúster que operar, respaldar y mantener en una región.
+- **Consecuencias:** Transacciones reales y restricciones únicas. Una sola instancia que operar, respaldar y mantener en una región.
   El aislamiento entre módulos lo imponen Modulith y la regla de no tener relaciones entre esquemas, no bases de datos separadas.
   Separar un módulo en su propia base de datos más adelante significa reemplazar su esquema por su propio datasource.
 

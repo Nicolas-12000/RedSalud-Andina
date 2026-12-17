@@ -2,6 +2,7 @@ package co.redsalud.andina.agenda;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.LinkedHashMap;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -39,5 +40,20 @@ public class SlotService {
 	public List<SlotView> findAvailable(String specialty, Instant from, int size) {
 		return slotRepository.findAvailable(specialty, from, PageRequest.of(0, Math.min(size, MAX_PAGE_SIZE))).stream()
 				.map(SlotView::of).toList();
+	}
+
+	@Transactional(readOnly = true)
+	public List<String> specialties() {
+		return slotRepository.findSpecialties(PageRequest.of(0, MAX_PAGE_SIZE));
+	}
+
+	@Transactional(readOnly = true)
+	public List<SpecialistOption> specialists(String specialty, Instant from) {
+		var specialists = new LinkedHashMap<java.util.UUID, SpecialistOption>();
+		for (Slot slot : slotRepository.findAvailable(specialty, from, PageRequest.of(0, MAX_PAGE_SIZE))) {
+			specialists.putIfAbsent(slot.getSpecialistId(),
+					new SpecialistOption(slot.getSpecialistId(), slot.getSpecialty(), slot.getStartAt()));
+		}
+		return List.copyOf(specialists.values());
 	}
 }

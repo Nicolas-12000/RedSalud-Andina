@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile({ "dev", "test", "postman" })
+@Profile({ "dev", "test", "postman", "aws" })
 class StubLegadoClient implements LegadoClient {
 
 	@Override

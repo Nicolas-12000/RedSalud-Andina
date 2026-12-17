@@ -172,6 +172,27 @@ class ConsultTests {
 				.andExpect(status().isForbidden());
 	}
 
+	@Test
+	void roleScopedSelectorListsOnlyRelatedInterconsultas() throws Exception {
+		careRelationships.grant(doctor, patient);
+		request().andExpect(status().isOk());
+
+		for (var caller : new Object[][] { { doctor, Role.RURAL_DOCTOR }, { patient, Role.PATIENT } }) {
+			mockMvc.perform(get("/api/interconsultas").with(as((UUID) caller[0], (Role) caller[1])))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$[?(@.id=='%s')].patientId".formatted(consultId)).value(patient.toString()));
+		}
+		mockMvc.perform(get("/api/interconsultas").with(as(UUID.randomUUID(), Role.PATIENT)))
+				.andExpect(jsonPath("$[?(@.id=='%s')]".formatted(consultId)).isEmpty());
+
+		Slot assignedSlot = slot("cardiology");
+		schedule(UUID.randomUUID(), assignedSlot).andExpect(status().isOk());
+		mockMvc.perform(get("/api/interconsultas").with(as(assignedSlot.getSpecialistId(), Role.SPECIALIST)))
+				.andExpect(jsonPath("$[?(@.id=='%s')].status".formatted(consultId)).value("SCHEDULED"));
+		mockMvc.perform(get("/api/interconsultas").with(as(UUID.randomUUID(), Role.SPECIALIST)))
+				.andExpect(jsonPath("$[?(@.id=='%s')]".formatted(consultId)).isEmpty());
+	}
+
 	private ResultActions request() throws Exception {
 		return mockMvc.perform(put("/api/interconsultas/{id}", consultId).with(as(doctor, Role.RURAL_DOCTOR))
 				.contentType(MediaType.APPLICATION_JSON)

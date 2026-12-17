@@ -56,6 +56,20 @@ class SlotTests {
 	}
 
 	@Test
+	void selectorsExposeSpecialtiesAndAvailableSpecialists() throws Exception {
+		createSlot(start).andExpect(status().isOk());
+
+		mockMvc.perform(get("/api/agenda/specialties").with(as(UUID.randomUUID(), Role.PATIENT)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[?(@=='%s')]".formatted(specialty)).exists());
+		mockMvc.perform(get("/api/agenda/specialists").param("specialty", specialty)
+					.with(as(UUID.randomUUID(), Role.PATIENT)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].specialistId").value(specialist.toString()))
+				.andExpect(jsonPath("$[0].nextAvailableAt").value(start.toString()));
+	}
+
+	@Test
 	void endBeforeStartIsABadRequest() throws Exception {
 		mockMvc.perform(post("/api/agenda/slots").with(as(specialist, Role.SPECIALIST, "c1", specialty))
 				.contentType(MediaType.APPLICATION_JSON)

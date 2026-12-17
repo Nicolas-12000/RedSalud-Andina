@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+
+redsalud:
+  aws:
+    region: ${AWS_REGION:us-east-1}
+  attachments:
+    s3:
+      bucket: ${ATTACHMENTS_S3_BUCKET}
+      kms-key-arn: ${ATTACHMENTS_KMS_KEY_ARN}
+  pharmacy:
+    sqs:
+      queue-url: ${PHARMACY_SQS_QUEUE_URL}
+
+management:
+  tracing:
+    export:
+      otlp:
+        enabled: false

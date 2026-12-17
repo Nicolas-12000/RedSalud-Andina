@@ -1,5 +1,6 @@
 package co.redsalud.andina.receta;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -7,10 +8,13 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.PageRequest;
 
 import co.redsalud.andina.auditoria.AuditTrail;
 import co.redsalud.andina.identidad.AccessPolicy;
 import co.redsalud.andina.identidad.CurrentUser;
+import co.redsalud.andina.identidad.CareRelationships;
+import co.redsalud.andina.identidad.Role;
 import co.redsalud.andina.receta.internal.Prescription;
 import co.redsalud.andina.receta.internal.PrescriptionRepository;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +27,23 @@ public class PrescriptionService {
 	private final AccessPolicy accessPolicy;
 	private final AuditTrail auditTrail;
 	private final ApplicationEventPublisher events;
+	private final CareRelationships careRelationships;
+
+	@PreAuthorize("hasAnyRole('RURAL_DOCTOR','SPECIALIST','PATIENT')")
+	@Transactional(readOnly = true)
+	public List<PrescriptionSummary> listAccessible() {
+		CurrentUser user = CurrentUser.fromContext();
+		PageRequest page = PageRequest.of(0, 100);
+		List<Prescription> prescriptions;
+		if (user.role() == Role.PATIENT) {
+			prescriptions = repository.findByPatientIdOrderByCreatedAtDesc(user.subject(), page);
+		} else {
+			List<UUID> patients = careRelationships.patientIdsFor(user.subject());
+			prescriptions = patients.isEmpty() ? List.of()
+					: repository.findByPatientIdInOrderByCreatedAtDesc(patients, page);
+		}
+		return prescriptions.stream().map(PrescriptionSummary::of).toList();
+	}
 
 	/** Creates or edits a draft. Idempotent on the client-generated id; a signed prescription only accepts an identical replay. */
 	@PreAuthorize("hasRole('SPECIALIST')")

@@ -1,5 +1,6 @@
 package co.redsalud.andina.identidad;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -26,5 +27,12 @@ public class CareRelationships {
 
 	boolean exists(UUID professionalSubject, UUID patientId) {
 		return repository.existsByProfessionalSubjectAndPatientId(professionalSubject, patientId);
+	}
+
+	/** Patient identifiers visible to a professional; contains no clinical data. */
+	@Transactional(readOnly = true)
+	public List<UUID> patientIdsFor(UUID professionalSubject) {
+		return repository.findByProfessionalSubject(professionalSubject).stream()
+				.map(CareRelationship::getPatientId).distinct().toList();
 	}
 }
